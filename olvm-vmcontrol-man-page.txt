@@ -1,0 +1,253 @@
+olvm-vmcontrol(1)	    General Commands Manual	     olvm-vmcontrol(1)
+
+NAME
+       olvm-vmcontrol - Oracle Linux Virtualization Manager VM control utility
+
+SYNOPSIS
+       olvm-vmcontrol  {-m manager_hostname} {-u username} [-e] {-v vm_name|-i
+       vm_id}  {-c  {setvcpu|getvcpu|rmvcpu}}  [-s  cpuThreadList]  [-l	  log‐
+       FilePath] [-k keyStorePath]
+
+DESCRIPTION
+       The olvm-vmcontrol tool can be used to direct an Oracle Linux Virtual‐
+       ization Manager to configure a virtual machine (VM) that is running Or‐
+       acle Database software so that all of the virtual CPU threads of the VM
+       are "pinned" to a specified set of physical CPU threads on a physical
+       host. When successfully completed, the VM's virtual CPUs are pinned in
+       a way that conforms to the Oracle Database Hard Partitioning guide‐
+       lines.  The tool produces an audit log file that can be presented to
+       Oracle License Management Services to provide evidence that conformant
+       pinning or "hard partitioning" has taken place. The CPU pinning config‐
+       uration changes do not take effect until the VM is stopped and started
+       from the manager, and then will continue to be in effect on subsequent
+       start ups of the virtual machine. If during a setvcpu operation, the VM
+       specified is currently running on a host and is not already pinned to a
+       host, i.e. there is no (Edit Virtual Machine → Host → Start Running
+       On: → Specific Host) specified, the tool will update the VM's configu‐
+       ration to set the host that the VM is running on as the (Edit Virtual
+       Machine → Host → Start Running On: → Specific Host).  Note: The utility
+       expects the keystore file to be in jks format and not the default for‐
+       mat(pkcs12) of Java-11.	So kindly use the -f flag to connect to the
+       manager.Alternatively you can create the keystore file in jks format by
+       editing the
+	${JAVA_HOME}/security/java.security file to make "keystore.type=jks".
+       Then please create the keystore using the ca.crt(downloaded from the
+       manager) and keytool utility. Please refer to -k tag for how to provide
+       the generated keystore files to the utility.
+
+OPTIONS
+       -m manager_hostname
+	      The fully qualified name of the Oracle Linux Virtualization Man‐
+	      ager. This option is required.
+
+       -u username
+	      Username of an Oracle Linux Virtualization Manager user in the
+	      form "user@domain". The user must be configured in the Oracle
+	      Linux Virtualization Manager with sufficient permissions to con‐
+	      figure the specified VM and gather information about the host
+	      the VM is pinned to. The user must either be an administrator or
+	      have ClusterAdmin role for the VM and HostAdmin role for the
+	      host the VM is running on.  This option is required.
+
+       -e     The presence or absence of the -e option controls how the pass‐
+	      word is specified to be used when authenticating with the Oracle
+	      Linux Virtualization Manager. You can specify the password as
+	      follows:
+
+	      If you do not specify the -e option, the utility will prompt you
+	      to specify the password.
+
+	      If you specify the -e option the utility will attempt to use the
+	      value of the OLVMUTIL_PASS environment variable as the password.
+	      If the environment variable is not found, the utility will
+	      prompt you to specify the password. It is a best practice to re‐
+	      move the environment variable when it is no longer required. You
+	      can set the environment variable for a single session as fol‐
+	      lows:
+
+	      # export OLVMUTIL_PASS=password
+
+       -v vm_name
+	      The name of the VM selected to be configured.  Either the -v or
+	      the -i option must be specified. If multiple VMs have the same
+	      name, use the -i vm_id option.
+
+       -i vm_id
+	      The ID of the VM selected to be configured.  Either the -v or
+	      the -i option must be specified.
+
+       -c {setvcpu|getvcpu|rmvcpu}
+	      Command to execute. This option is required.
+
+	      The getvcpu command retrieves information about pinned virtual
+	      CPUs for the selected VM.
+
+	      The rmvcpu command removes all pinning for all of the selected
+	      VM's virtual CPUs. CPU pinning configuration changes do not take
+	      effect until the VM is stopped and started from the manager, and
+	      then will continue to be in effect on subsequent start ups of
+	      the VM.
+
+	      The setvcpu command hard-binds or pins all of the selected VM's
+	      virtual CPU threads to all of physical cpu threads specified in
+	      the -s option. CPU pinning configuration changes do not take ef‐
+	      fect until the VM is stopped and started from the manager, and
+	      then will continue to be in effect on subsequent start ups of
+	      the VM.  If the VM specified is currently running on a host and
+	      is not already pinned to a host, i.e. there is no (Edit Virtual
+	      Machine → Host → Start Running On: → Specific Host) specified,
+	      the tool will update the VM's configuration to set the host that
+	      the VM is running on as the (Edit Virtual Machine → Host → Start
+	      Running On: → Specific Host).
+
+       -s cpuThreadList
+	      A description of the physical CPU threads or pCPU-set on the
+	      host to which all of the specified VM's virtual CPU threads will
+	      be pinned. You can set the value as follows:
+
+		   One or more numbers separated by a comma. For example:
+		   0,1,2,3,4
+
+		   A range of numbers. For example: 0-4 is equal to 0,1,2,3,4
+
+		   A range of numbers that excludes one or more numbers. For
+		   example: 0-4,^2 is equal to 0,1,3,4
+
+		   A combination of comma-separated numbers and ranges.	 For
+		   example: 0-2,4,6-8 is equal to 0,1,2,4,6,7,8
+
+	      The total number of physical CPU threads for a host is calcu‐
+	      lated by multiplying the number of CPU sockets by the number of
+	      cores per socket by the number of threads per core. Physical CPU
+	      threads are identified by a number from 0 to one less than the
+	      total number of physical CPU threads.
+
+	      Note: You must not specify a number in cpuThreadList that is
+	      greater than one less than the total count of physical CPU
+	      threads for the host that the VM is pinned to.  For example, if
+	      a host has 8 physical CPU threads then you can specify 0 to 7,
+	      specifying 8 or higher is not valid. This option is required and
+	      is only allowed when the -c setvcpu option is specified.
+
+       -t cpuPinningTopology
+	      A list of vCPU index to physical CPU set mappings, separated by
+	      underscore _.  Each mapping entry has format of v#p where v is
+	      vCPU-index and p is pCPU-set, and the pCPU-set share the same
+	      format as the -s (cpuThreadList) flag aformentioned.
+
+	      This -t cpuPinningTopology can be used to sepcify different
+	      pCPU-sets for each vCPU.	The value is a list of underscore-sep‐
+	      arated vCPU index to physical CPU set mappings.
+
+		   Pin vCPU 0 to pCPU 0: 0#0
+
+		   Pin vCPU 0 to pCPU 0 and pin vCPU 1 to pCPU 3: 0#0_1#3
+
+		   Pin vCPU 1 to pCPU set 1 to 4, excluding 2: 1#1-4,^2
+
+		   Pin each of the four vCPUs to a different pCPU-set:
+		   0#0-1,3-6_1#1-2,4-7_2#1-5,^3_3#3-7,^4
+
+	      Note: The value of pCPU-set shares the same format and require‐
+	      ments as the -s (cpuThreadList) flag aformentioned.
+
+       -l logFilePath
+	      Full path to a log file where auditable output is written.  De‐
+	      faults to ./olvm-vmcontrol-audit.log. If the log file already
+	      exists and is of the same log file format version supported by
+	      this tool, output is appended to it. If the log file already ex‐
+	      ists and is of a different log file format version, an error
+	      message is displayed and the requested operation is not per‐
+	      formed.
+
+       -f InsecureConnection
+	      Append the -f flag to connect to the OLVM Manager without check‐
+	      ing for keystore file and JDK Version.The olvm-vmcontrol utility
+	      expects the keystore to be in jks format.	 So appending the -f
+	      flag is a workaround to creating a jks keystore.
+
+       -k keyStorePath
+	      Full path to a Certificate Authority keystore file in java key‐
+	      store format that contains the Certificate Authority certificate
+	      from the Oracle Linux Virtualization Manager specified in the -m
+	      manager_hostname option. The Certificate Authority certificate
+	      can be obtained from the manager host via several methods de‐
+	      scribed below and then a simple java keystore can be created us‐
+	      ing the certificate.
+
+	      If this option is not specified, then if a file named ./ca-cer‐
+	      tificate-store.jks is found, this file is used as the Certifi‐
+	      cate Authority keystore.
+
+	      If the olvm-vmcontrol tool is installed and run on the Oracle
+	      Linux Virtualization Manager itself, and no other options are
+	      specified, then /etc/pki/ovirt-engine/.truststore is used, pre‐
+	      suming the -m manager_hostname option is used to specify the lo‐
+	      cal system.
+
+	      To create a keystore, the Certificate Authority certificate must
+	      obtained via one of the methods below and placed in a file named
+	      ca.crt. A java keystore file named ca-certificate-store.jks can
+	      then be created and the certificate imported into it as follows:
+
+		     /opt/java/bin/keytool -import -alias ca-certificate -file
+		     ca.crt -keystore ca-certificate-store.jks
+
+	      Note: the location of the java keytool utility may vary on your
+	      client system
+
+	      Methods to obtain the certificate authority certificate from the
+	      manager and place it in a file ca.crt are:
+
+		  Using openssl
+		      openssl s_client -connect mymanager.mycompany.com:443
+		      -showcerts < /dev/null
+
+		      copy final "-----BEGIN CERTIFICATE----- xxxxx -----END
+		      CERTIFICATE-----" chunk into a newly created file
+		      ca.crt, preserving line breaks
+
+		  Using curl or wget
+		      curl --output ca.crt 'http://mymanager.my‐
+		      company.com/ovirt-engine/services/pki-resource?re‐
+		      source=ca-certificate&format=X509-PEM-CA'
+
+		      wget --output-document ca.crt 'http://mymanager.my‐
+		      company.com/ovirt-engine/services/pki-resource?re‐
+		      source=ca-certificate&format=X509-PEM-CA'
+
+		  Using browser
+		      https://mymanager.mycompany.com/ovirt-engine/ser‐
+		      vices/pki-resource?resource=ca-certificate&for‐
+		      mat=X509-PEM-CA
+
+		      either save file as ca.crt or export certificate from
+		      browser's certificate store
+
+		  Export from manager´s trust store and copy to client
+		      (on manager host)
+
+		      keytool -keystore /etc/pki/ovirt-engine/.truststore
+		      -storepass mypass -exportcert -alias cacert -rfc -file
+		      ca.crt
+
+		      scp ca.crt clientuser@myclient.mycompany.com:/~/ca.crt
+
+	      Alternate method - copy .trust file from manager to client as
+	      Certificate Authority keystore on client
+
+		  (on manager host)
+
+		  scp /etc/pki/ovirt-engine/.truststore clientuser@my‐
+		  client.mycompany.com:~/ca-certificate-store.jks
+
+       -p keyStorePassword
+	      Password to trust keystore file, used with -k(keyStorePath).
+
+ENVIRONMENT
+       OLVMUTIL_PASS
+	      If $OLVMUTIL_PASS is set and the -e option is specified, the
+	      value of $OLVMUTIL_PASS is used as the password for the user
+	      specified in the -u option.
+
+							     olvm-vmcontrol(1)
